@@ -1,0 +1,87 @@
+package json
+
+import str
+
+include model "model.salam"
+
+pub func Escape(raw: str): str:
+    mut out := ""
+    mut i := 0
+    until i < raw.Len():
+        ch := raw.Substr(i, 1)
+        mut replaced := false
+        if ch == "\\":
+            out += "\\\\"
+            replaced = true
+        end
+        if not replaced and ch == "\"":
+            out += "\\\""
+            replaced = true
+        end
+        if not replaced and ch == "\n":
+            out += "\\n"
+            replaced = true
+        end
+        if not replaced and ch == "\r":
+            out += "\\r"
+            replaced = true
+        end
+        if not replaced and ch == "\t":
+            out += "\\t"
+            replaced = true
+        end
+        if not replaced:
+            out += ch
+        end
+        i++
+    end
+    ret out
+end
+
+pub func RenderSummary(summary: model.Summary, file_path: str, top_n: int): str:
+    mut out := "{\n"
+    out += "  \"file\": \"" + Escape(file_path) + "\",\n"
+    out += "  \"total_lines\": " + str.FromInt(summary.total_lines as i64) + ",\n"
+    out += "  \"matched_lines\": " + str.FromInt(summary.matched_lines as i64) + ",\n"
+    out += "  \"levels\": {\n"
+    out += "    \"fatal\": " + str.FromInt(summary.fatal_count as i64) + ",\n"
+    out += "    \"error\": " + str.FromInt(summary.error_count as i64) + ",\n"
+    out += "    \"warn\": " + str.FromInt(summary.warn_count as i64) + ",\n"
+    out += "    \"info\": " + str.FromInt(summary.info_count as i64) + ",\n"
+    out += "    \"debug\": " + str.FromInt(summary.debug_count as i64) + ",\n"
+    out += "    \"unknown\": " + str.FromInt(summary.unknown_count as i64) + "\n"
+    out += "  },\n"
+    out += "  \"http_5xx\": " + str.FromInt(summary.http_5xx_count as i64) + ",\n"
+    out += "  \"top_components\": [\n"
+
+    mut limit := summary.components.Len()
+    if limit > top_n:
+        limit = top_n
+    end
+    mut i := 0
+    until i < limit:
+        c := summary.components.Get(i)
+        out += "    {\"name\": \"" + Escape(c.name) + "\", \"total\": " + str.FromInt(c.total as i64) + ", \"errors\": " + str.FromInt(c.errors as i64) + ", \"warnings\": " + str.FromInt(c.warnings as i64) + "}"
+        if i + 1 < limit:
+            out += ","
+        end
+        out += "\n"
+        i++
+    end
+    out += "  ],\n"
+    out += "  \"sample_errors\": [\n"
+
+    mut j := 0
+    until j < summary.sample_errors.Len():
+        e := summary.sample_errors.Get(j)
+        out += "    {\"line\": " + str.FromInt(e.line_number as i64) + ", \"level\": \"" + Escape(e.level_name) + "\", \"component\": \"" + Escape(e.component) + "\", \"message\": \"" + Escape(e.message) + "\"}"
+        if j + 1 < summary.sample_errors.Len():
+            out += ","
+        end
+        out += "\n"
+        j++
+    end
+    out += "  ]\n"
+    out += "}"
+    ret out
+end
