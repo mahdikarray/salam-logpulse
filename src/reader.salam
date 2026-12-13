@@ -1,0 +1,34 @@
+package reader
+
+import os
+
+pub const MAX_BYTES := 4194304
+
+pub struct ReadResult:
+    pub ok: bool = false
+    pub text: str = ""
+    pub error: str = ""
+end
+
+pub func ReadLogFile(path: str): ReadResult:
+    mut res := ReadResult {}
+    if path.len() == 0:
+        res.error = "log file path is empty"
+        ret res
+    end
+    if not os.Exists(path):
+        res.error = "file not found: " + path
+        ret res
+    end
+    if os.IsDir(path):
+        res.error = "path is a directory: " + path
+        ret res
+    end
+    if os.FileSize(path) > (MAX_BYTES as i64):
+        res.error = "file exceeds 4 MiB limit"
+        ret res
+    end
+    res.text = os.ReadFile(path)
+    res.ok = true
+    ret res
+end
