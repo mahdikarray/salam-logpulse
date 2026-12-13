@@ -1,0 +1,156 @@
+package parser
+
+include model "model.salam"
+
+func DetectLevel(line: str): int:
+    if line.Find("FATAL") >= 0 or line.Find("CRITICAL") >= 0 or line.Find("level=fatal") >= 0:
+        ret model.LEVEL_FATAL
+    end
+    if line.Find("ERROR") >= 0 or line.Find("[ERR]") >= 0 or line.Find("level=error") >= 0:
+        ret model.LEVEL_ERROR
+    end
+    if line.Find("WARN") >= 0 or line.Find("WARNING") >= 0 or line.Find("level=warn") >= 0:
+        ret model.LEVEL_WARN
+    end
+    if line.Find("INFO") >= 0 or line.Find("level=info") >= 0:
+        ret model.LEVEL_INFO
+    end
+    if line.Find("DEBUG") >= 0 or line.Find("level=debug") >= 0:
+        ret model.LEVEL_DEBUG
+    end
+    ret model.LEVEL_UNKNOWN
+end
+
+func ExtractComponent(line: str): str:
+    svc := line.Find("service=")
+    if svc >= 0:
+        rest := line.Substr(svc + 8, line.Len() - svc - 8)
+        sp := rest.Find(" ")
+        if sp > 0:
+            ret rest.Substr(0, sp)
+        end
+        if rest.Len() > 0:
+            ret rest
+        end
+    end
+    comp := line.Find("component=")
+    if comp >= 0:
+        rest := line.Substr(comp + 10, line.Len() - comp - 10)
+        sp := rest.Find(" ")
+        if sp > 0:
+            ret rest.Substr(0, sp)
+        end
+        if rest.Len() > 0:
+            ret rest
+        end
+    end
+    open_b := line.Find("[")
+    if open_b >= 0:
+        after := line.Substr(open_b + 1, line.Len() - open_b - 1)
+        close_b := after.Find("]")
+        if close_b > 0:
+            tag := after.Substr(0, close_b)
+            if model.LevelRank(tag) == model.LEVEL_UNKNOWN:
+                ret tag
+            end
+            rem := after.Substr(close_b + 1, after.Len() - close_b - 1)
+            open_b2 := rem.Find("[")
+            if open_b2 >= 0:
+                after2 := rem.Substr(open_b2 + 1, rem.Len() - open_b2 - 1)
+                close_b2 := after2.Find("]")
+                if close_b2 > 0:
+                    ret after2.Substr(0, close_b2)
+                end
+            end
+        end
+    end
+    ret "general"
+end
+
+func ExtractStatusCode(line: str): int:
+    pos := line.Find("status=")
+    if pos < 0:
+        ret 0
+    end
+    if pos + 10 > line.Len():
+        ret 0
+    end
+    code_str := line.Substr(pos + 7, 3)
+    if code_str == "500": ret 500 end
+    if code_str == "502": ret 502 end
+    if code_str == "503": ret 503 end
+    if code_str == "504": ret 504 end
+    if code_str == "400": ret 400 end
+    if code_str == "401": ret 401 end
+    if code_str == "403": ret 403 end
+    if code_str == "404": ret 404 end
+    if code_str == "429": ret 429 end
+    if code_str == "200": ret 200 end
+    if code_str == "201": ret 201 end
+    ret 0
+end
+
+func ExtractTimestamp(line: str): str:
+    if line.Len() >= 19:
+        c4 := line.Substr(4, 1)
+        c7 := line.Substr(7, 1)
+        if c4 == "-" and c7 == "-":
+            if line.Len() >= 20 and line.Substr(19, 1) == "Z":
+                ret line.Substr(0, 20)
+            end
+            ret line.Substr(0, 19)
+        end
+    end
+    ret ""
+end
+
+pub func SplitLines(text: str): Vector<str>:
+    mut lines := Vector<str> {}
+    mut start := 0
+    mut i := 0
+    until i < text.Len():
+        ch := text.Substr(i, 1)
+        if ch == "\n":
+            mut line_end := i
+            if line_end > start and text.Substr(line_end - 1, 1) == "\r":
+                line_end--
+            end
+            lines.Push(text.Substr(start, line_end - start))
+            start = i + 1
+        end
+        i++
+    end
+    if start < text.Len():
+        mut tail_end := text.Len()
+        if tail_end > start and text.Substr(tail_end - 1, 1) == "\r":
+            tail_end--
+        end
+        lines.Push(text.Substr(start, tail_end - start))
+    end
+    ret lines
+end
+
+pub func ParseLine(line: str, line_number: int): model.LogEntry:
+    rank := DetectLevel(line)
+    ret model.LogEntry {
+        line_number = line_number,
+        level_rank = rank,
+        level_name = model.LevelName(rank),
+        timestamp = ExtractTimestamp(line),
+        component = ExtractComponent(line),
+        status_code = ExtractStatusCode(line),
+        message = line
+    }
+end
+
+pub func ParseLog(text: str): Vector<model.LogEntry>:
+    lines := SplitLines(text)
+    mut entries := Vector<model.LogEntry> {}
+    repeat lines.Len() in idx:
+        line := lines.Get(idx)
+        if line.Len() > 0:
+            entries.Push(ParseLine(line, idx + 1))
+        end
+    end
+    ret entries
+end
