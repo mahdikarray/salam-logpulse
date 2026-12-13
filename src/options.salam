@@ -1,0 +1,160 @@
+package options
+
+include model "model.salam"
+
+pub struct Options:
+    pub ok: bool = true
+    pub error: str = ""
+    pub file_path: str = "examples/app.log"
+    pub min_level: int = 0
+    pub grep: str = ""
+    pub format: str = "text"
+    pub top_n: int = 5
+    pub fail_on_error: bool = false
+    pub help: bool = false
+    pub version: bool = false
+end
+
+func Fail(msg: str): Options:
+    ret Options { ok = false, error = msg }
+end
+
+func ParsePositiveInt(raw: str): int:
+    if raw.Len() == 0:
+        ret -1
+    end
+    mut acc := 0
+    mut i := 0
+    until i < raw.Len():
+        ch := raw.Substr(i, 1)
+        mut d := -1
+        if ch == "0": d = 0 end
+        if ch == "1": d = 1 end
+        if ch == "2": d = 2 end
+        if ch == "3": d = 3 end
+        if ch == "4": d = 4 end
+        if ch == "5": d = 5 end
+        if ch == "6": d = 6 end
+        if ch == "7": d = 7 end
+        if ch == "8": d = 8 end
+        if ch == "9": d = 9 end
+        if d < 0:
+            ret -1
+        end
+        acc = acc * 10 + d
+        i++
+    end
+    ret acc
+end
+
+pub func Parse(args: Vector<str>): Options:
+    mut opts := Options {}
+    mut idx := 1
+    until idx < args.Len():
+        arg := args.Get(idx)
+        if arg == "--help" or arg == "-h":
+            opts.help = true
+            idx++
+            continue
+        end
+        if arg == "--version" or arg == "-v":
+            opts.version = true
+            idx++
+            continue
+        end
+        if arg == "--fail-on-error":
+            opts.fail_on_error = true
+            idx++
+            continue
+        end
+
+        mut key := arg
+        mut val := ""
+        mut has_eq := false
+        eq_pos := arg.Find("=")
+        if eq_pos > 0:
+            key = arg.Substr(0, eq_pos)
+            val = arg.Substr(eq_pos + 1, arg.Len() - eq_pos - 1)
+            has_eq = true
+        end
+
+        if key == "--file" or key == "-f":
+            if not has_eq:
+                idx++
+                if idx >= args.Len():
+                    ret Fail("missing value for " + key)
+                end
+                val = args.Get(idx)
+            end
+            opts.file_path = val
+            idx++
+            continue
+        end
+
+        if key == "--min-level":
+            if not has_eq:
+                idx++
+                if idx >= args.Len():
+                    ret Fail("missing value for --min-level")
+                end
+                val = args.Get(idx)
+            end
+            rank := model.LevelRank(val)
+            if rank == model.LEVEL_UNKNOWN:
+                ret Fail("invalid --min-level: " + val)
+            end
+            opts.min_level = rank
+            idx++
+            continue
+        end
+
+        if key == "--grep":
+            if not has_eq:
+                idx++
+                if idx >= args.Len():
+                    ret Fail("missing value for --grep")
+                end
+                val = args.Get(idx)
+            end
+            opts.grep = val
+            idx++
+            continue
+        end
+
+        if key == "--format":
+            if not has_eq:
+                idx++
+                if idx >= args.Len():
+                    ret Fail("missing value for --format")
+                end
+                val = args.Get(idx)
+            end
+            if val != "text" and val != "json":
+                ret Fail("unsupported --format (expected text or json): " + val)
+            end
+            opts.format = val
+            idx++
+            continue
+        end
+
+        if key == "--top":
+            if not has_eq:
+                idx++
+                if idx >= args.Len():
+                    ret Fail("missing value for --top")
+                end
+                val = args.Get(idx)
+            end
+            n := ParsePositiveInt(val)
+            if n <= 0:
+                ret Fail("invalid --top count: " + val)
+            end
+            opts.top_n = n
+            idx++
+            continue
+        end
+
+        ret Fail("unknown option: " + arg)
+    end
+    ret opts
+end
