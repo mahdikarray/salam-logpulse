@@ -1,0 +1,66 @@
+import os
+
+include analyzer "src/analyzer.salam"
+include json "src/json.salam"
+include options "src/options.salam"
+include parser "src/parser.salam"
+include reader "src/reader.salam"
+include report "src/report.salam"
+
+const VERSION := "0.1.0"
+
+const EXIT_OK := 0
+const EXIT_ERRORS_FOUND := 1
+const EXIT_IO_ERROR := 2
+const EXIT_USAGE := 64
+
+func PrintUsage(): void:
+    println "logpulse - structured log & incident analyzer built with Salam"
+    println ""
+    println "usage: logpulse [--file PATH] [--min-level LEVEL] [--grep TEXT] [--top N] [--format text|json] [--fail-on-error]"
+    println ""
+    println "  -f, --file PATH      log file to analyze (default: examples/app.log)"
+    println "  --min-level LEVEL    filter by minimum level (DEBUG|INFO|WARN|ERROR|FATAL)"
+    println "  --grep TEXT          include only lines containing TEXT"
+    println "  --top N              max top components and sample errors (default: 5)"
+    println "  --format FORMAT      output format: text (default) or json"
+    println "  --fail-on-error      exit 1 if any ERROR or FATAL entries match"
+    println "  -h, --help           show this help"
+    println "  -v, --version        show version"
+end
+
+func main(): int:
+    opts := options.Parse(os.Args())
+    if not opts.ok:
+        println "logpulse: " + opts.error
+        ret EXIT_USAGE
+    end
+    if opts.help:
+        PrintUsage()
+        ret EXIT_OK
+    end
+    if opts.version:
+        println "logpulse " + VERSION
+        ret EXIT_OK
+    end
+
+    read_res := reader.ReadLogFile(opts.file_path)
+    if not read_res.ok:
+        println "logpulse: " + read_res.error
+        ret EXIT_IO_ERROR
+    end
+
+    entries := parser.ParseLog(read_res.text)
+    summary := analyzer.Analyze(entries, opts)
+
+    if opts.format == "json":
+        println json.RenderSummary(summary, opts.file_path, opts.top_n)
+    else:
+        println report.RenderText(summary, opts.file_path, opts.top_n)
+    end
+
+    if opts.fail_on_error and (summary.error_count > 0 or summary.fatal_count > 0):
+        ret EXIT_ERRORS_FOUND
+    end
+    ret EXIT_OK
+end
