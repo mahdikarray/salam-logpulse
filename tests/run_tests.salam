@@ -1,0 +1,96 @@
+include analyzer "../src/analyzer.salam"
+include json "../src/json.salam"
+include model "../src/model.salam"
+include options "../src/options.salam"
+include parser "../src/parser.salam"
+include report "../src/report.salam"
+
+mut failures := 0
+
+func AssertEqInt(name: str, got: int, want: int): void:
+    if got != want:
+        println "FAIL: " + name
+        failures++
+    else:
+        println "PASS: " + name
+    end
+end
+
+func AssertEqStr(name: str, got: str, want: str): void:
+    if got != want:
+        println "FAIL: " + name + " (got: " + got + ", want: " + want + ")"
+        failures++
+    else:
+        println "PASS: " + name
+    end
+end
+
+func AssertTrue(name: str, cond: bool): void:
+    if not cond:
+        println "FAIL: " + name
+        failures++
+    else:
+        println "PASS: " + name
+    end
+end
+
+func main(): int:
+    // 1. Model level ranking
+    AssertEqInt("LevelRank ERROR", model.LevelRank("ERROR"), model.LEVEL_ERROR)
+    AssertEqInt("LevelRank warn", model.LevelRank("warn"), model.LEVEL_WARN)
+    AssertEqStr("LevelName FATAL", model.LevelName(model.LEVEL_FATAL), "FATAL")
+
+    // 2. Parser: line splitting, component extraction, status codes, timestamps
+    sample := "2026-12-13T10:00:01Z INFO [gateway] Ready status=200\n2026-12-13T10:00:02Z ERROR service=payments Timeout status=504\n"
+    entries := parser.ParseLog(sample)
+    AssertEqInt("ParseLog count", entries.Len(), 2)
+    e1 := entries.Get(0)
+    e2 := entries.Get(1)
+    AssertEqStr("Entry 1 component", e1.component, "gateway")
+    AssertEqInt("Entry 1 status", e1.status_code, 200)
+    AssertEqStr("Entry 1 timestamp", e1.timestamp, "2026-12-13T10:00:01Z")
+    AssertEqStr("Entry 2 component", e2.component, "payments")
+    AssertEqInt("Entry 2 level", e2.level_rank, model.LEVEL_ERROR)
+    AssertEqInt("Entry 2 status", e2.status_code, 504)
+
+    // 3. Options parsing
+    mut argv := Vector<str> {}
+    argv.Push("logpulse")
+    argv.Push("--file=examples/app.log")
+    argv.Push("--min-level")
+    argv.Push("WARN")
+    argv.Push("--format=json")
+    argv.Push("--top")
+    argv.Push("3")
+    argv.Push("--fail-on-error")
+    opts := options.Parse(argv)
+    AssertTrue("Options ok", opts.ok)
+    AssertEqStr("Options file", opts.file_path, "examples/app.log")
+    AssertEqInt("Options min_level", opts.min_level, model.LEVEL_WARN)
+    AssertEqStr("Options format", opts.format, "json")
+    AssertEqInt("Options top_n", opts.top_n, 3)
+    AssertTrue("Options fail_on_error", opts.fail_on_error)
+
+    // 4. Analyzer filtering & aggregation
+    summary := analyzer.Analyze(entries, opts)
+    AssertEqInt("Analyzer total_lines", summary.total_lines, 2)
+    AssertEqInt("Analyzer matched_lines (WARN+)", summary.matched_lines, 1)
+    AssertEqInt("Analyzer error_count", summary.error_count, 1)
+    AssertEqInt("Analyzer http_5xx_count", summary.http_5xx_count, 1)
+    AssertEqInt("Analyzer top components count", summary.components.Len(), 1)
+    AssertEqStr("Analyzer top component name", summary.components.Get(0).name, "payments")
+
+    // 5. JSON escaping and report rendering
+    AssertEqStr("JSON Escape", json.Escape("a\"b\\c"), "a\\\"b\\\\c")
+    rendered_json := json.RenderSummary(summary, "sample.log", 3)
+    AssertTrue("JSON contains payments", rendered_json.Find("\"payments\"") >= 0)
+    rendered_text := report.RenderText(summary, "sample.log", 3)
+    AssertTrue("Text report contains header", rendered_text.Find("logpulse report: sample.log") >= 0)
+
+    if failures > 0:
+        println "Tests failed."
+        ret 1
+    end
+    println "All Salam unit tests passed!"
+    ret 0
+end
