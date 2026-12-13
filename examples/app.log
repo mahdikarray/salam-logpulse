@@ -1,0 +1,12 @@
+2026-12-13T10:00:01Z INFO [gateway] Server started on :8080
+2026-12-13T10:00:05Z DEBUG [auth] Loaded 12 signing keys from cache
+2026-12-13T10:00:12Z INFO service=gateway Request GET /api/v1/health status=200
+2026-12-13T10:01:03Z WARN [db-pool] Connection pool utilization at 85%
+2026-12-13T10:01:18Z ERROR service=payments Upstream gateway timeout status=504
+2026-12-13T10:01:19Z ERROR service=payments Retry failed for invoice #4821 status=502
+2026-12-13T10:01:22Z WARN service=auth Rate limit approached for tenant=acme status=429
+2026-12-13T10:02:00Z INFO [worker] Processed 128 queued jobs in 420ms
+2026-12-13T10:02:14Z ERROR [db-pool] Read replica lag exceeded threshold status=503
+2026-12-13T10:02:45Z FATAL service=payments Circuit breaker opened after 5 consecutive failures status=500
+2026-12-13T10:03:02Z INFO [gateway] Health check degraded status=503
+2026-12-13T10:03:30Z INFO service=auth Token refresh completed status=200
