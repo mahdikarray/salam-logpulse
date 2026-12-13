@@ -1,0 +1,6 @@
+services:
+  logpulse:
+    build: .
+    volumes:
+      - .:/work:ro
+    command: ["--file", "examples/app.log"]
