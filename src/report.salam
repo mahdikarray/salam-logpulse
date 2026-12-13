@@ -1,0 +1,46 @@
+package report
+
+import str
+
+include model "model.salam"
+
+pub func RenderText(summary: model.Summary, file_path: str, top_n: int): str:
+    mut out := "logpulse report: " + file_path + "\n"
+    out += "========================================\n"
+    out += "Total lines:   " + str.FromInt(summary.total_lines as i64) + "\n"
+    out += "Matched lines: " + str.FromInt(summary.matched_lines as i64) + "\n"
+    out += "HTTP 5xx hits: " + str.FromInt(summary.http_5xx_count as i64) + "\n"
+    out += "\nSeverity breakdown:\n"
+    out += "  FATAL:   " + str.FromInt(summary.fatal_count as i64) + "\n"
+    out += "  ERROR:   " + str.FromInt(summary.error_count as i64) + "\n"
+    out += "  WARN:    " + str.FromInt(summary.warn_count as i64) + "\n"
+    out += "  INFO:    " + str.FromInt(summary.info_count as i64) + "\n"
+    out += "  DEBUG:   " + str.FromInt(summary.debug_count as i64) + "\n"
+    out += "  UNKNOWN: " + str.FromInt(summary.unknown_count as i64) + "\n"
+
+    out += "\nTop components:\n"
+    mut limit := summary.components.Len()
+    if limit > top_n:
+        limit = top_n
+    end
+    if limit == 0:
+        out += "  (none)\n"
+    end
+    mut i := 0
+    until i < limit:
+        c := summary.components.Get(i)
+        out += "  - " + c.name + ": total=" + str.FromInt(c.total as i64) + " errors=" + str.FromInt(c.errors as i64) + " warnings=" + str.FromInt(c.warnings as i64) + "\n"
+        i++
+    end
+
+    if summary.sample_errors.Len() > 0:
+        out += "\nSample errors:\n"
+        mut j := 0
+        until j < summary.sample_errors.Len():
+            e := summary.sample_errors.Get(j)
+            out += "  [L" + str.FromInt(e.line_number as i64) + "] [" + e.level_name + "] [" + e.component + "] " + e.message + "\n"
+            j++
+        end
+    end
+    ret out
+end
