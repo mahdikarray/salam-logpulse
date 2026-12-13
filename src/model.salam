@@ -1,0 +1,77 @@
+package model
+
+pub const LEVEL_UNKNOWN := 0
+pub const LEVEL_DEBUG := 1
+pub const LEVEL_INFO := 2
+pub const LEVEL_WARN := 3
+pub const LEVEL_ERROR := 4
+pub const LEVEL_FATAL := 5
+
+pub struct LogEntry:
+    pub line_number: int = 0
+    pub level_rank: int = 0
+    pub level_name: str = "UNKNOWN"
+    pub timestamp: str = ""
+    pub component: str = "general"
+    pub status_code: int = 0
+    pub message: str = ""
+end
+
+pub struct ComponentStat:
+    pub name: str = ""
+    pub total: int = 0
+    pub errors: int = 0
+    pub warnings: int = 0
+end
+
+pub struct Summary:
+    pub total_lines: int = 0
+    pub matched_lines: int = 0
+    pub debug_count: int = 0
+    pub info_count: int = 0
+    pub warn_count: int = 0
+    pub error_count: int = 0
+    pub fatal_count: int = 0
+    pub unknown_count: int = 0
+    pub http_5xx_count: int = 0
+    pub components: Vector<ComponentStat> = Vector<ComponentStat> {}
+    pub sample_errors: Vector<LogEntry> = Vector<LogEntry> {}
+end
+
+pub func LevelRank(name: str): int:
+    if name == "DEBUG" or name == "debug":
+        ret LEVEL_DEBUG
+    end
+    if name == "INFO" or name == "info":
+        ret LEVEL_INFO
+    end
+    if name == "WARN" or name == "WARNING" or name == "warn" or name == "warning":
+        ret LEVEL_WARN
+    end
+    if name == "ERROR" or name == "ERR" or name == "error" or name == "err":
+        ret LEVEL_ERROR
+    end
+    if name == "FATAL" or name == "CRITICAL" or name == "fatal" or name == "critical":
+        ret LEVEL_FATAL
+    end
+    ret LEVEL_UNKNOWN
+end
+
+pub func LevelName(rank: int): str:
+    if rank == LEVEL_DEBUG:
+        ret "DEBUG"
+    end
+    if rank == LEVEL_INFO:
+        ret "INFO"
+    end
+    if rank == LEVEL_WARN:
+        ret "WARN"
+    end
+    if rank == LEVEL_ERROR:
+        ret "ERROR"
+    end
+    if rank == LEVEL_FATAL:
+        ret "FATAL"
+    end
+    ret "UNKNOWN"
+end
