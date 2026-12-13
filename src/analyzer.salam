@@ -1,0 +1,107 @@
+package analyzer
+
+include model "model.salam"
+include options "options.salam"
+
+func RecordComponent(comps &: Vector<model.ComponentStat>, name: str, rank: int): void:
+    mut found := -1
+    repeat comps.Len() in idx:
+        c := comps.Get(idx)
+        if c.name == name:
+            found = idx
+        end
+    end
+    if found >= 0:
+        mut cur := comps.Get(found)
+        cur.total++
+        if rank >= model.LEVEL_ERROR:
+            cur.errors++
+        end
+        if rank == model.LEVEL_WARN:
+            cur.warnings++
+        end
+        comps.Set(found, cur)
+    else:
+        mut errs := 0
+        mut warns := 0
+        if rank >= model.LEVEL_ERROR:
+            errs = 1
+        end
+        if rank == model.LEVEL_WARN:
+            warns = 1
+        end
+        comps.Push(model.ComponentStat {
+            name = name,
+            total = 1,
+            errors = errs,
+            warnings = warns
+        })
+    end
+end
+
+func SortComponentsByErrors(comps &: Vector<model.ComponentStat>): void:
+    n := comps.Len()
+    mut i := 0
+    until i < n:
+        mut j := i + 1
+        until j < n:
+            a := comps.Get(i)
+            b := comps.Get(j)
+            if b.errors > a.errors or (b.errors == a.errors and b.total > a.total):
+                comps.Set(i, b)
+                comps.Set(j, a)
+            end
+            j++
+        end
+        i++
+    end
+end
+
+pub func Analyze(entries: Vector<model.LogEntry>, opts: options.Options): model.Summary:
+    mut summary := model.Summary {}
+    summary.total_lines = entries.Len()
+
+    repeat entries.Len() in idx:
+        e := entries.Get(idx)
+        if opts.min_level > 0 and e.level_rank < opts.min_level:
+            continue
+        end
+        if opts.grep.Len() > 0 and e.message.Find(opts.grep) < 0:
+            continue
+        end
+
+        summary.matched_lines++
+
+        if e.level_rank == model.LEVEL_DEBUG:
+            summary.debug_count++
+        end
+        if e.level_rank == model.LEVEL_INFO:
+            summary.info_count++
+        end
+        if e.level_rank == model.LEVEL_WARN:
+            summary.warn_count++
+        end
+        if e.level_rank == model.LEVEL_ERROR:
+            summary.error_count++
+        end
+        if e.level_rank == model.LEVEL_FATAL:
+            summary.fatal_count++
+        end
+        if e.level_rank == model.LEVEL_UNKNOWN:
+            summary.unknown_count++
+        end
+
+        if e.status_code >= 500 and e.status_code < 600:
+            summary.http_5xx_count++
+        end
+
+        RecordComponent(summary.components, e.component, e.level_rank)
+
+        if e.level_rank >= model.LEVEL_ERROR and summary.sample_errors.Len() < opts.top_n:
+            summary.sample_errors.Push(e)
+        end
+    end
+
+    SortComponentsByErrors(summary.components)
+    ret summary
+end
